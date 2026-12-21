@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>江科附中 · 校园摩托 GP</title>
+<style>
+  :root { --hud-bg: rgba(10, 16, 24, 0.68); }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0f14; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #game { position: fixed; inset: 0; display: block; }
+
+  /* ---------- HUD ---------- */
+  .hud { position: fixed; z-index: 5; color: #fff; user-select: none; pointer-events: none; }
+  #hud-top-left { top: 14px; left: 14px; display: flex; gap: 10px; }
+  .panel { background: var(--hud-bg); border-radius: 12px; padding: 8px 14px; backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.12); }
+  .panel .lbl { font-size: 11px; opacity: .65; letter-spacing: 1px; }
+  .panel .val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .big { font-size: 30px !important; }
+  .gold { color: #ffd75e; } .silver { color: #d8dfe8; } .bronze { color: #e0a05e; }
+  #hud-speedo { bottom: 22px; right: 18px; text-align: right; }
+  #hud-speed { font-size: 52px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 2px 10px rgba(0,0,0,.6); line-height: 1; }
+  #hud-unit { font-size: 14px; opacity: .7; letter-spacing: 3px; }
+  #minimap { position: fixed; right: 14px; top: 14px; z-index: 5; }
+  #team-tag { position: fixed; left: 14px; bottom: 20px; z-index: 5; font-weight: 700; font-size: 15px; text-shadow: 0 1px 6px rgba(0,0,0,.7); pointer-events: none; }
+  #hud-keys { position: fixed; left: 14px; bottom: 44px; z-index: 5; color: rgba(255,255,255,.55); font-size: 11px; pointer-events: none; }
+
+  /* 倒计时 / 中央消息 */
+  #countdown { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 8; font-size: 120px; font-weight: 900; color: #ffd75e; text-shadow: 0 6px 30px rgba(0,0,0,.55); opacity: 0; pointer-events: none; }
+  #countdown.show { opacity: 1; }
+  #countdown.go { color: #7dff8a; }
+  @keyframes pop { 0% { transform: scale(1.7); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: scale(.92); opacity: 0; } }
+  #center-msg { position: fixed; top: 18%; left: 0; right: 0; text-align: center; z-index: 8; font-size: 26px; font-weight: 700; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.6); opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #center-msg.show { opacity: 1; }
+  #wrong-way { display: none; position: fixed; top: 30%; left: 0; right: 0; text-align: center; z-index: 8; font-size: 34px; font-weight: 900; color: #ff5252; animation: blink 0.8s infinite; pointer-events: none; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  /* ---------- 开始菜单 ---------- */
+  #menu { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: linear-gradient(160deg, rgba(8,12,20,.82), rgba(12,24,40,.9)); backdrop-filter: blur(4px); }
+  #menu.show { display: flex; }
+  .menu-card { text-align: center; color: #fff; padding: 40px 56px; border-radius: 20px; background: rgba(16,24,36,.55); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+  .menu-card h1 { font-size: 40px; letter-spacing: 4px; margin-bottom: 6px; }
+  .menu-card h1 span { color: #ffd75e; }
+  .menu-card .sub { opacity: .7; margin-bottom: 22px; font-size: 14px; letter-spacing: 2px; }
+  .menu-card .tips { font-size: 13px; opacity: .75; line-height: 1.9; margin-bottom: 24px; }
+  .menu-card .tips b { color: #ffd75e; font-weight: 600; }
+  #team-picker { display: flex; gap: 10px; justify-content: center; margin-bottom: 26px; }
+  .team-btn { width: 74px; padding: 9px 0; border-radius: 10px; border: 2px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; font-size: 14px; cursor: pointer; transition: all .15s; font-weight: 600; }
+  .team-btn.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+  .btn-main { padding: 14px 64px; font-size: 20px; font-weight: 800; letter-spacing: 6px; color: #10202e; background: linear-gradient(180deg, #ffe28a, #ffb84d); border: none; border-radius: 14px; cursor: pointer; box-shadow: 0 6px 24px rgba(255,184,77,.4); transition: transform .12s; }
+  .btn-main:hover { transform: translateY(-2px); }
+  .btn-main:active { transform: translateY(1px); }
+
+  /* ---------- 结算 ---------- */
+  #results { position: fixed; inset: 0; z-index: 18; display: none; align-items: center; justify-content: center; background: rgba(6,10,16,.6); backdrop-filter: blur(3px); }
+  #results.show { display: flex; }
+  .res-card { min-width: 400px; background: rgba(14,22,34,.92); border: 1px solid rgba(255,255,255,.15); border-radius: 18px; padding: 28px 34px; color: #fff; }
+  .res-card h2 { text-align: center; font-size: 26px; margin-bottom: 4px; letter-spacing: 3px; }
+  .res-card .res-sub { text-align: center; opacity: .6; font-size: 13px; margin-bottom: 16px; }
+  #result-rows { width: 100%; border-collapse: collapse; margin-bottom: 22px; }
+  #result-rows td, #result-rows th { padding: 8px 14px; text-align: left; font-size: 15px; }
+  #result-rows th { opacity: .5; font-size: 12px; font-weight: 500; }
+  #result-rows tr.you { background: rgba(255,215,94,.12); }
+  #result-rows tr.you td:first-child { color: #ffd75e; font-weight: 800; }
+  .res-btns { display: flex; gap: 12px; justify-content: center; }
+  .btn-sub { padding: 10px 30px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font-size: 15px; cursor: pointer; }
+  .btn-sub:hover { background: rgba(255,255,255,.16); }
+
+  /* ---------- 触屏控制 ---------- */
+  .touch-ui { position: fixed; z-index: 10; display: none; }
+  @media (pointer: coarse) { .touch-ui { display: block; } #hud-keys { display: none; } }
+  .tbtn { position: absolute; width: 74px; height: 74px; border-radius: 50%; background: rgba(255,255,255,.10); border: 2px solid rgba(255,255,255,.3); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .tbtn.active { background: rgba(255,255,255,.32); }
+  #t-left { left: 20px; bottom: 90px; } #t-right { left: 112px; bottom: 90px; }
+  #t-gas { right: 20px; bottom: 130px; width: 86px; height: 86px; }
+  #t-brake { right: 120px; bottom: 60px; }
+  #t-drift { right: 30px; bottom: 40px; width: 60px; height: 60px; font-size: 14px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div class="hud" id="hud-top-left">
+  <div class="panel"><div class="lbl">圈数</div><div class="val" id="hud-lap">1/3</div></div>
+  <div class="panel"><div class="lbl">排位</div><div class="val big" id="hud-pos">4</div></div>
+  <div class="panel"><div class="lbl">总时间</div><div class="val" id="hud-time">0:00.00</div></div>
+  <div class="panel"><div class="lbl">本圈</div><div class="val" id="hud-laptime">--:--.--</div></div>
+  <div class="panel"><div class="lbl">最佳圈</div><div class="val" id="hud-best">--:--.--</div></div>
+</div>
+<canvas id="minimap" width="170" height="240"></canvas>
+<div id="team-tag"></div>
+<div id="hud-keys">W/S 油门刹车 · A/D 转向 · 空格 漂移 · R 复位 · C 视角 · M 静音 · P 暂停</div>
+<div class="hud" id="hud-speedo"><div id="hud-speed">0</div><div id="hud-unit">KM/H</div></div>
+<div id="countdown"></div>
+<div id="center-msg"></div>
+<div id="wrong-way">⚠ 逆行！调头</div>
+
+<!-- 触屏 -->
+<div class="touch-ui">
+  <div class="tbtn" id="t-left">◀</div>
+  <div class="tbtn" id="t-right">▶</div>
+  <div class="tbtn" id="t-gas">▲</div>
+  <div class="tbtn" id="t-brake">■</div>
+  <div class="tbtn" id="t-drift">DRIFT</div>
+</div>
+
+<!-- 结算 -->
+<div id="results">
+  <div class="res-card">
+    <h2>🏁 比赛结束</h2>
+    <div class="res-sub">江科附中校园赛道 · 3 圈</div>
+    <table id="result-rows"></table>
+    <div class="res-btns">
+      <button class="btn-main" id="btn-restart" style="padding:10px 36px;font-size:16px;letter-spacing:3px;">再来一局</button>
+      <button class="btn-sub" id="btn-menu">返回主菜单</button>
+    </div>
+  </div>
+</div>
+
+<!-- 主菜单 -->
+<div id="menu" class="show">
+  <div class="menu-card">
+    <h1>江科附中 · <span>校园摩托 GP</span></h1>
+    <div class="sub">江西科技学院附属中学 · 真实校园 3D 赛道</div>
+    <div class="tips">
+      与 3 位 AI 车手竞速 <b>3 圈</b>，冲过检查点完成比赛<br>
+      <b>W/↑</b> 油门 · <b>S/↓</b> 刹车/倒车 · <b>A D/←→</b> 转向 · <b>空格</b> 漂移过弯<br>
+      <b>C</b> 切换视角 · <b>R</b> 回到赛道 · <b>M</b> 静音 · <b>P</b> 暂停 · 手机可用触屏按钮
+    </div>
+    <div id="team-picker"></div>
+    <button class="btn-main" id="btn-start">开始比赛</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
